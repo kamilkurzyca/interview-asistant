@@ -1,5 +1,5 @@
 import logging
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from langchain_core.language_models import BaseChatModel
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_openai import ChatOpenAI
@@ -8,20 +8,18 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain.chains import LLMChain
 from langchain.memory import ConversationBufferMemory
 from langchain.prompts import PromptTemplate
-from langchain_core.runnables import RunnableWithMessageHistory
-
-from llm_utils.prompts import Prompt
+from langchain_core.runnables import RunnableWithMessageHistory, RunnableLambda
+from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.messages import HumanMessage, AIMessage
 
 logger = logging.getLogger(__name__)
 
 class Engine:
     def __init__(
         self,
-        output_parser: JsonOutputParser,
         model_type: str = "google",
         model_name: str = "gemini-2.5-flash",
         temperature: float = 0.0,
-        api_key: Optional[str] = None
 
     ):
         """
@@ -37,11 +35,9 @@ class Engine:
         self.model_type = model_type
         self.model_name = model_name
         self.temperature = temperature
-        self.api_key = api_key
-        self.parser = output_parser
         self.chain = None
         self.llm = self._initialize_model()
-        self.message_history = ConversationBufferMemory()
+        self.message_history = InMemoryChatMessageHistory()
 
     def _initialize_model(self) -> BaseChatModel:
         """
@@ -55,8 +51,6 @@ class Engine:
             "temperature": self.temperature
         }
         
-        if self.api_key:
-            model_kwargs["api_key"] = self.api_key
             
         try:
             if self.model_type.lower() == "openai":
@@ -71,7 +65,7 @@ class Engine:
             logger.error(f"Error initializing model: {str(e)}")
             raise
 
-    def create_chain(self, prompt_template: PromptTemplate,memory: bool = False) -> None:
+    def create_chain(self, prompt_template: PromptTemplate,parser: JsonOutputParser,memory: bool = False) -> None:
         """
         Create the LLM chain for classification.
         
@@ -80,22 +74,52 @@ class Engine:
         
         This should be called before using the chain for classification.
         """
-        prompt_template = self.prompt(self.parser)
+        prompt=prompt_template(parser)
 
         # Create base chain
-        base_chain = prompt_template | self.llm | self.parser
+        base_chain = prompt | self.llm | parser
         
         # Add memory if requested
         if memory:
-            self.chain = RunnableWithMessageHistory(
-                base_chain,
-                lambda session_id: self.message_history,
-                input_messages_key="text",
-                history_messages_key="chat_history"
-            )
+            # Create a wrapper that adds conversation history to the prompt
+            def chain_with_history(inputs: Dict[str, Any]) -> Dict[str, Any]:
+                """Wrapper that injects conversation history into the chain."""
+                # Get chat history messages
+                history_messages = self.message_history.messages
+                
+                # Format history as text
+                chat_history = ""
+                if history_messages:
+                    for msg in history_messages:
+                        if isinstance(msg, HumanMessage):
+                            chat_history += f"Human: {msg.content}\n"
+                        elif isinstance(msg, AIMessage):
+                            chat_history += f"Assistant: {msg.content}\n"
+                
+                # Add history to the input
+                inputs_with_history = inputs.copy()
+                inputs_with_history["chat_history"] = chat_history
+                
+                # Run the chain
+                result = base_chain.invoke(inputs_with_history)
+                
+                # Save to history
+                self.message_history.add_message(HumanMessage(content=inputs["text"]))
+                self.message_history.add_message(AIMessage(content=str(result)))
+                
+                return result
+            
+            self.chain = RunnableLambda(chain_with_history)
             logger.info("Chain created successfully with memory enabled")
         else:
-            self.chain = base_chain
+            # Create wrapper that adds empty chat_history for non-memory chains
+            def chain_without_history(inputs: Dict[str, Any]) -> Dict[str, Any]:
+                """Wrapper that adds empty chat history."""
+                inputs_with_history = inputs.copy()
+                inputs_with_history["chat_history"] = ""
+                return base_chain.invoke(inputs_with_history)
+            
+            self.chain = RunnableLambda(chain_without_history)
             logger.info("Chain created successfully without memory")
 
     def get_chain(self) -> LLMChain:
@@ -107,6 +131,9 @@ class Engine:
         """
         if not self.chain:
             self.create_chain()
+            logger.info("Chain created successfully")
+        else:
+            logger.info("Chain already created")
         return self.chain
 
     def clear_memory(self) -> None:

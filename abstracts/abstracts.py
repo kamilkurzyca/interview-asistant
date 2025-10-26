@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-class Question(BaseModel):
+class QuestionAndAnswer(BaseModel):
     """
     Represents an interview question with its answer and metadata.
     
@@ -14,3 +14,12 @@ class Question(BaseModel):
     answer: str
     confidence: float
     topic: str
+
+class Question(BaseModel):
+    """
+    Represents an interview question.
+    
+    Attributes:
+        question: The interview question text
+    """
+    question: str
