@@ -1,59 +1,34 @@
-import logging
-import sys
-import time
+import streamlit as st
 
-logging.basicConfig(
-    stream=sys.stdout,
-    format="%(asctime)s,%(msecs)d %(name)s %(levelname)s [%(module)s:%(funcName)s] %(message)s",
-    datefmt="%H:%M:%S",
-    level=logging.INFO,
-    force=True,
-)
-from dotenv import load_dotenv
-load_dotenv()
+# Initialize chat history in session state
+if 'messages' not in st.session_state:
+    st.session_state.messages = []
 
+st.title("AI Job Interview Assistant")
 
-from llm_utils.speach_to_text_engine import SpeechToTextEngine
-from llm_utils.question_helper import QuestionHelper
-import threading
+# Display chat messages
+for message in st.session_state.messages:
+    if message['role'] == 'user':
+        st.markdown(f"**You:** {message['content']}")
+    else:
+        st.markdown(f"**Bot:** {message['content']}")
 
+# Input box for user message
+user_input = st.text_input("Type your message:")
 
-question_helper = QuestionHelper()
-speech_to_text_engine = SpeechToTextEngine()
+# Simple response function
+def get_response(user_message):
+    # Here you can replace with any chatbot/LLM logic
+    return f"Echo: {user_message}"
 
-# Start continuous recording in background
-speech_to_text_engine.start_continuous_recording()
-
-# Flag to track if LLM is processing
-llm_processing = False
-
-def process_llm(text):
-    """Process LLM call in a separate thread to avoid blocking recording."""
-    global llm_processing
-    try:
-        result = question_helper.get_question(text)
-        print(f"LLM Response: {result}")
-    except Exception as e:
-        logging.error(f"Error in LLM processing: {e}", exc_info=True)
-    finally:
-        llm_processing = False
-
-try:
-    while True:
-        text = speech_to_text_engine.transcribe_from_stream()
-        if text:
-            print(f"Transcription: {text}")
-            
-            # Start LLM processing in background thread if not already processing
-            if not llm_processing:
-                llm_processing = True
-                llm_thread = threading.Thread(target=process_llm, args=(text,), daemon=True)
-                llm_thread.start()
-        else:
-            time.sleep(0.1)  # Short sleep to avoid busy waiting
-
-except KeyboardInterrupt:
-    print("\nStopping...")
-    speech_to_text_engine.stop_continuous_recording()
-    print("Stopped.")
-
+# Handle user input
+if user_input:
+    # Add user message
+    st.session_state.messages.append({"role": "user", "content": user_input})
+    
+    # Generate bot response
+    response = get_response(user_input)
+    st.session_state.messages.append({"role": "bot", "content": response})
+    
+    # Rerun to display updated chat
+    st.rerun()

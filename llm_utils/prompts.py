@@ -14,13 +14,14 @@ class Prompts:
             interview for a job for an AI Engineer or Data Scientist at senior level.
             Your goal is to analyze the text below, which is a transcript of a job interview,
             and determine if there is a question that needs to be answered.
-            Also if the question is not direct and it's encuragment, you should return the encuragment as the question.
-            Your anwers should be short and to the point.
             
-            If there is a question:
-            - Extract the question
+            Also, if the question is not direct and it's encouragement, you should return the encouragement as the question.
+            Your answers should be short and to the point.
             
-            If there is no question, return a response with empty strings.
+            If there is a question or encouragement:
+            - Extract the question or encouragement clearly
+            
+            If there is no question, return an empty string for the question field.
    
             Previous conversation (if any):
             {chat_history}
