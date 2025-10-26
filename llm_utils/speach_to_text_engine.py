@@ -12,7 +12,7 @@ class SpeechToTextEngine(AudioRecorder):
     def __init__(self, 
                  rate: int = 16000, 
                  channels: int = 1, 
-                 chunk: int = 15,
+                 chunk: int = 10,
                  capture_all_inputs: bool = True):
         """
         Initialize SpeechToTextEngine with audio recording and transcription capabilities.

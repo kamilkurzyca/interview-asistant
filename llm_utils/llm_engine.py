@@ -103,9 +103,16 @@ class Engine:
                 # Run the chain
                 result = base_chain.invoke(inputs_with_history)
                 
-                # Save to history
-                self.message_history.add_message(HumanMessage(content=inputs["text"]))
-                self.message_history.add_message(AIMessage(content=str(result)))
+                # Save to history - get the first non-chat_history key as the input content
+                input_content = None
+                for key, value in inputs.items():
+                    if key != "chat_history":
+                        input_content = value
+                        break
+                
+                if input_content:
+                    self.message_history.add_message(HumanMessage(content=str(input_content)))
+                    self.message_history.add_message(AIMessage(content=str(result)))
                 
                 return result
             
