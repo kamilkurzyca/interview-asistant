@@ -14,6 +14,7 @@ The assistant leverages:
 - Real-time question processing and response generation
 - Agent-based architecture for intelligent decision-making
 - Speech recognition for seamless audio input
+- **Multi-channel audio capture**: Automatically records from ALL available input sources on your computer
 - Natural language processing for context-aware responses
 - Designed to assist with common HR interview scenarios
 
@@ -48,6 +49,16 @@ ANTHROPIC_API_KEY=your_anthropic_api_key_here  # Optional
 GOOGLE_API_KEY=your_google_api_key_here  # Optional
 ```
 
+## How It Works
+
+The AudioRecorder now **automatically captures from ALL available input channels** on your computer:
+- Microphone
+- Line-in devices
+- Virtual audio devices (like BlackHole for system audio)
+- Any other input sources
+
+All audio streams are mixed together automatically - no manual configuration needed!
+
 ## How to Run
 
 ### Running the Interview Assistant
@@ -70,8 +81,17 @@ python app.py
 
 **Usage Tips:**
 - Speak clearly into your microphone
-- The application will continuously listen and transcribe
+- The application automatically captures from ALL input devices
+- The system will mix audio from all sources (mic, system audio, etc.)
 - Press `Ctrl+C` to stop the application
+
+**Capturing System Audio (Optional):**
+If you want to also capture what you hear (e.g., interviewer's voice in a video call):
+1. Install BlackHole: `brew install blackhole-2ch`
+2. Set your system output to include BlackHole
+3. The AudioRecorder will automatically detect and capture from it!
+
+No manual device configuration needed - it just works!
 
 ### Troubleshooting
 
@@ -89,4 +109,69 @@ python app.py
 - Verify your API keys in the `.env` file
 - Check your internet connection
 - Ensure you have sufficient API credits
+
+**Multi-channel capture issues:**
+- The system automatically captures from all available input devices
+- To see which devices are being used, check the logs when starting the app
+- If a specific device isn't being captured, check it's properly configured as an input device
+- For system audio capture: Install BlackHole (`brew install blackhole-2ch`)
+
+## Advanced Usage
+
+### Programmatic Usage
+
+You can use the audio recorder directly in your code:
+
+```python
+from audio_recorder.audio_recorder import AudioRecorder
+
+# Capture from ALL input devices (default behavior)
+recorder = AudioRecorder(capture_all_inputs=True)
+audio_data = recorder.record_chunk(duration=5)
+recorder.save_wav("all_inputs.wav", audio_data)
+
+# Or use only the default input device
+recorder = AudioRecorder(capture_all_inputs=False)
+audio_data = recorder.record_chunk(duration=5)
+recorder.save_wav("default_only.wav", audio_data)
+```
+
+### With Speech-to-Text
+
+```python
+from llm_utils.speach_to_text_engine import SpeechToTextEngine
+
+# Capture and transcribe from ALL input devices (default)
+engine = SpeechToTextEngine(capture_all_inputs=True)
+text = engine.transcribe_from_stream()
+print(text)  # Contains audio from all sources mixed together
+
+# Or use only the default input device
+engine = SpeechToTextEngine(capture_all_inputs=False)
+text = engine.transcribe_from_stream()
+```
+
+### List Available Devices
+
+```python
+from audio_recorder.audio_recorder import AudioRecorder
+
+# See all available audio devices
+AudioRecorder.list_devices()
+```
+
+## Project Structure
+
+```
+interview-asistant/
+├── app.py                          # Main application entry point
+├── audio_recorder/
+│   └── audio_recorder.py          # Multi-channel audio recording
+├── llm_utils/
+│   ├── llm_engine.py              # LLM integration
+│   ├── prompts.py                 # Prompt templates
+│   └── speach_to_text_engine.py   # Speech-to-text with Whisper
+├── requirements.txt               # Python dependencies
+└── README.md                      # This file
+```
 
